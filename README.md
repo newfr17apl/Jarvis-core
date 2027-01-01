@@ -219,3 +219,51 @@ never be placed on the worker or in any client.
 
 Scaffold only. The migration and functions have not yet been run against a
 Supabase project.
+
+---
+
+## OmniSocial AI (Unified Social Media Dashboard)
+
+Built on top of JARVIS Core (Issue #3), **OmniSocial AI** adds a single web dashboard, Supabase social schema, caption-variant generator, and platform publish adapters for the Windows worker.
+
+### What's included
+
+- **Dashboard UI (`apps/dashboard`)** — Next.js (App Router) + TypeScript + Tailwind CSS + `@supabase/supabase-js`:
+  - **Overview (`/`)**: All 5 platforms (X, YouTube, Instagram, Snapchat, Facebook) with connection/placeholder status, total followers, 30-day views, engagement rate, top posts, and trending topics.
+  - **Account Detail (`/accounts/[platform]`)**: 14-day views chart, top posts, trending topics, and worker/API credential readiness.
+  - **Cross-Post Composer (`/compose`)**: Write one post, auto-generate tailored caption variants per platform (tone, character limits, hashtags) via `/api/variants` (OpenAI-compatible LLM when `LLM_API_KEY` is set, deterministic fallback otherwise), edit variants, and submit for approval.
+  - **Approvals Queue (`/approvals`)**: Reuses JARVIS Core approval states (`pending_approval` → `queued` / `rejected`). Posting (`social.publish_post`), deleting (`social.delete_post`), and account edits (`social.update_account`) all require owner approval before a worker executes them.
+  - **Revenue Tracker (`/revenue`)**: Aggregated estimated earnings (X Creator Revenue, YouTube Ad Revenue, Instagram Bonuses, Snapchat Creator Monetization, Facebook In-Stream/Stars) with **Daily / Weekly / Monthly** breakdowns and clearly labelled sample placeholders for unconnected platforms.
+- **Supabase Extension (`supabase/migrations/20270101000100_omnisocial_schema.sql`)**:
+  - Tables: `connected_accounts`, `account_credentials` (server-only / Supabase Vault reference with zero client RLS policies so tokens are never readable by clients), `posts`, `post_variants`, `analytics_snapshots`, `revenue_entries`.
+  - Seed sample data: `supabase/seed_omnisocial.sql` (clearly marked `is_demo = true`).
+  - Edge Functions: `supabase/functions/generate-variants` and `supabase/functions/compose-post`.
+- **Platform Worker Adapters (`worker/jarvis_worker/social/`)**:
+  - **X (`x_adapter.py`)**: X API v2 `POST /2/tweets`, `DELETE /2/tweets/:id`, and v1.1 `media/upload.json` using OAuth 2.0 Bearer or OAuth 1.0a env credentials.
+  - **YouTube (`youtube_adapter.py`)**: Google OAuth 2.0 refresh token flow + YouTube Data API v3 resumable video upload (`/upload/youtube/v3/videos`) and `DELETE /youtube/v3/videos`.
+  - **Instagram, Snapchat, Facebook (`stubs.py`)**: Stubs that clearly report `not connected` with required setup instructions until those accounts and apps are linked.
+
+### Running the Dashboard (Demo Mode)
+
+Demo Mode activates automatically when Supabase env vars are not set, so you can explore the full UI, generate variants, submit posts, and approve/reject tasks locally out of the box:
+
+```bash
+cd apps/dashboard
+npm install
+npm run dev
+# Open http://localhost:3000
+```
+
+To connect to Supabase, copy `apps/dashboard/.env.example` to `apps/dashboard/.env.local`, fill in `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY`, apply the migrations, and optionally run `supabase/seed_omnisocial.sql`.
+
+### Platform API Credentials Needed
+
+Never commit real keys or tokens. Store worker secrets in `worker/.env` (or Windows Credential Manager) and server-side account tokens in **Supabase Vault** (`vault.secrets`).
+
+| Platform | Status | Required Credentials / Setup |
+| --- | --- | --- |
+| **X (Twitter)** | Adapter ready | X Developer Portal App (Read + Write): either `X_OAUTH2_ACCESS_TOKEN` (OAuth 2.0 User Context with `tweet.write`) or OAuth 1.0a `X_API_KEY`, `X_API_SECRET`, `X_ACCESS_TOKEN`, `X_ACCESS_TOKEN_SECRET` (required for media uploads). |
+| **YouTube** | Adapter ready | Google Cloud Project with YouTube Data API v3 enabled + OAuth 2.0 Desktop/Web Client: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, and `YOUTUBE_REFRESH_TOKEN` (scope: `https://www.googleapis.com/auth/youtube.upload` and `youtube.force-ssl`). |
+| **Instagram** | Stub (Not connected) | Meta Developer App + Instagram Graph API (`instagram_content_publish`, `instagram_basic`) linked to a Professional Instagram account + Facebook Page. |
+| **Facebook** | Stub (Not connected) | Meta Developer App + Facebook Pages API (`pages_manage_posts`, `pages_read_engagement`) and a Page Access Token. |
+| **Snapchat** | Stub (Not connected) | Snap Kit / Snapchat Public Profile API approved Creator OAuth application and tokens. |
