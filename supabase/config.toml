@@ -1,0 +1,40 @@
+# Supabase CLI configuration for local development.
+# This is a minimal placeholder. Run `supabase init` to regenerate the full
+# default file if you need more sections, and `supabase link` to connect a
+# hosted project (the project ref is stored locally and is not committed here).
+
+project_id = "jarvis-core"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[studio]
+enabled = true
+port = 54323
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+# JARVIS identities are provisioned by an owner; disable public sign-ups.
+enable_signup = false
+
+[edge_runtime]
+enabled = true
+policy = "per_worker"
+
+[functions.submit-command]
+verify_jwt = true
+
+[functions.approve-task]
+verify_jwt = true
+
+[functions.worker-report]
+verify_jwt = true
