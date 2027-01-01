@@ -13,6 +13,8 @@ import sys
 from datetime import datetime, timezone
 from typing import Any, Callable
 
+from .social import social_delete_post, social_publish_post, social_update_account
+
 Action = Callable[[dict[str, Any]], dict[str, Any]]
 
 
@@ -54,6 +56,9 @@ def system_info(args: dict[str, Any]) -> dict[str, Any]:
 REGISTRY: dict[str, Action] = {
     "system.ping": system_ping,
     "system.info": system_info,
+    "social.publish_post": social_publish_post,
+    "social.delete_post": social_delete_post,
+    "social.update_account": social_update_account,
 }
 
 
@@ -65,4 +70,7 @@ def execute(action: str, args: dict[str, Any] | None) -> dict[str, Any]:
         args = {}
     if not isinstance(args, dict):
         raise InvalidArgs("args must be an object")
-    return handler(args)
+    try:
+        return handler(args)
+    except ValueError as exc:
+        raise InvalidArgs(str(exc)) from exc
