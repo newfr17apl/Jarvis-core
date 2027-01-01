@@ -1,4 +1,4 @@
-// Shared task contract for JARVIS Core Edge Functions.
+// Shared task contract for JARVIS Core & OmniSocial AI Edge Functions.
 // The LLM proposes a structured task; this module validates it before anything
 // is written. Risk level and approval policy are NOT taken from the model:
 // they come from public.action_catalog inside create_task().
@@ -53,6 +53,7 @@ export interface ValidationResult {
 }
 
 const ACTION_RE = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/;
+const SOCIAL_PLATFORMS = new Set(["x", "youtube", "instagram", "snapchat", "facebook"]);
 
 /**
  * Per-action argument validators. Keep in sync with public.action_catalog and
@@ -71,6 +72,36 @@ const ARG_VALIDATORS: Record<string, (args: Record<string, unknown>) => string[]
   },
   "system.info": (args) =>
     Object.keys(args).length === 0 ? [] : ["system.info: does not accept arguments"],
+  "social.publish_post": (args) => {
+    const errors: string[] = [];
+    if (typeof args.platform !== "string" || !SOCIAL_PLATFORMS.has(args.platform)) {
+      errors.push("social.publish_post: platform must be one of x, youtube, instagram, snapchat, facebook");
+    }
+    if (typeof args.caption !== "string" || args.caption.trim().length === 0 || args.caption.length > 5000) {
+      errors.push("social.publish_post: caption must be a non-empty string up to 5000 chars");
+    }
+    return errors;
+  },
+  "social.delete_post": (args) => {
+    const errors: string[] = [];
+    if (typeof args.platform !== "string" || !SOCIAL_PLATFORMS.has(args.platform)) {
+      errors.push("social.delete_post: platform must be one of x, youtube, instagram, snapchat, facebook");
+    }
+    if (typeof args.external_post_id !== "string" || args.external_post_id.trim().length === 0) {
+      errors.push("social.delete_post: external_post_id is required");
+    }
+    return errors;
+  },
+  "social.update_account": (args) => {
+    const errors: string[] = [];
+    if (typeof args.platform !== "string" || !SOCIAL_PLATFORMS.has(args.platform)) {
+      errors.push("social.update_account: platform must be one of x, youtube, instagram, snapchat, facebook");
+    }
+    if (typeof args.changes !== "object" || args.changes === null || Array.isArray(args.changes)) {
+      errors.push("social.update_account: changes must be an object");
+    }
+    return errors;
+  },
 };
 
 export const KNOWN_ACTIONS = Object.keys(ARG_VALIDATORS);
